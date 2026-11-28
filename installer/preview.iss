@@ -26,11 +26,13 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
+Name: "startup"; Description: "Start TPFC when I sign in (asks for administrator permission each time)"; GroupDescription: "Startup:"; Flags: unchecked
 
 [Files]
 Source: "..\fancontrol\Release\TPFanControl.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\TPFCIcon\Release\tpfcicon.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\TPFCIcon_noballons\Release\tpfcicon_noballons.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\startup\TPFCStartup.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\fancontrol\TPFanControl.ini"; DestDir: "{app}"; Flags: onlyifdoesntexist uninsneveruninstall
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "preview-information.txt"; DestDir: "{app}"; Flags: ignoreversion
@@ -38,3 +40,4 @@ Source: "preview-information.txt"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\TPFanControl.exe"; WorkingDir: "{app}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\TPFanControl.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{userstartup}\TPFanControl Preview (Startup)"; Filename: "{app}\TPFCStartup.exe"; WorkingDir: "{app}"; Tasks: startup

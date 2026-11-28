@@ -6,4 +6,6 @@ The TVicPort driver is required and is not included or installed. An existing wo
 
 The included default configuration starts in Smart mode and can change fan behavior. Check compatibility and monitor temperatures and fan operation. A successful build or installation does not verify fan control or firmware recovery.
 
-Setup installs to a separate per-user preview folder. It preserves an existing preview TPFanControl.ini on upgrade and leaves it behind on uninstall. It does not modify an existing TPFC installation or configure automatic startup.
+Setup installs to a separate per-user preview folder. It preserves an existing preview TPFanControl.ini on upgrade and leaves it behind on uninstall. It does not modify an existing TPFC installation.
+
+Startup is optional. If selected, Windows starts a small launcher after you sign in and asks for administrator permission each time. If you decline, TPFC will not start. To disable this option, delete the TPFanControl Preview (Startup) shortcut from the Startup folder (press Windows+R, enter shell:startup). Uninstall also removes the shortcut. Startup and fan behavior have not been verified on a physical laptop.

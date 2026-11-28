@@ -23,9 +23,10 @@ Invoke-Installer $setup ($installArgs + @('/TASKS=startup'))
 if ((Get-Content -LiteralPath $config -Raw).Trim() -ne $marker) { throw 'Upgrade overwrote the existing configuration.' }
 if (-not (Test-Path -LiteralPath $startupLink)) { throw 'Opting in did not create the startup shortcut.' }
 $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($startupLink)
-if ([IO.Path]::GetFileName($shortcut.TargetPath) -ine 'wscript.exe') { throw 'Startup shortcut has an unexpected target.' }
-if ($shortcut.Arguments -notlike '*start-preview.vbs*') { throw 'Startup shortcut does not launch the preview helper.' }
-if (-not (Test-Path -LiteralPath (Join-Path $installDir 'start-preview.vbs'))) { throw 'Startup helper is missing.' }
+if ([IO.Path]::GetFileName($shortcut.TargetPath) -ine 'TPFCStartup.exe') { throw 'Startup shortcut has an unexpected target.' }
+if ($shortcut.TargetPath -ine (Join-Path $installDir 'TPFCStartup.exe')) { throw 'Startup shortcut points outside the preview installation.' }
+if ($shortcut.Arguments) { throw 'Startup shortcut has unexpected arguments.' }
+if (-not (Test-Path -LiteralPath (Join-Path $installDir 'TPFCStartup.exe'))) { throw 'Startup helper is missing.' }
 Invoke-Installer (Join-Path $installDir 'unins000.exe') @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
 if (-not (Test-Path -LiteralPath $config)) { throw 'Uninstall removed the user configuration.' }
 if (Test-Path -LiteralPath (Join-Path $installDir 'TPFanControl.exe')) { throw 'Uninstall left the application executable installed.' }
