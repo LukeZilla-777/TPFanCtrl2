@@ -493,8 +493,18 @@ MENU::Popup(HWND hwndowner, POINT* ppoint, BOOL synchtrack) {
 	if (synchtrack & TPM_RIGHTALIGN)
 		flags |= TPM_RIGHTALIGN;
 
-	// Track the existing menu directly; the wrapper retains its original ownership.
+	// LoadMenu returns a menu bar. Attach it as a submenu before tracking it as
+	// a popup, then detach it so this MENU retains ownership of the handle.
+	HMENU parent = ::CreateMenu();
+	if (!parent)
+		return 0;
+	if (!::AppendMenu(parent, MF_POPUP | MF_STRING, reinterpret_cast<UINT_PTR>(this->hMenu), "")) {
+		::DestroyMenu(parent);
+		return 0;
+	}
 	int rc = ::TrackPopupMenu(this->hMenu, flags, point.x, point.y, 0, hwndowner, NULL);
 	::PostMessage(hwndowner, WM_NULL, 0, 0);
+	if (::RemoveMenu(parent, 0, MF_BYPOSITION))
+		::DestroyMenu(parent);
 	return rc;
 }
