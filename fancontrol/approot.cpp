@@ -4,7 +4,7 @@
 #include "fancontrol.h"
 #include "TVicPort.h"
 
-int APIENTRY WinMain(HINSTANCE instance, HINSTANCE, LPSTR aArgs, int) {
+int APIENTRY WinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ LPSTR aArgs, _In_ int) {
     hInstRes = instance;
     hInstApp = instance;
 
@@ -150,8 +150,9 @@ DWORD UninstallService(bool quiet) {
 }
 
 void ShowError(DWORD ec, const char *description) {
-    char text[1024];
+    char text[1024] = {};
     FormatErrorText(ec, description, text);
+    text[sizeof(text) - 1] = '\0';
     MessageBox(NULL, text, "Error", MB_OK);
 }
 

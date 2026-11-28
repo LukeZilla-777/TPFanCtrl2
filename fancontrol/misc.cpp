@@ -18,6 +18,9 @@
 #include "_prec.h"
 #include "tools.h"
 #include "menu_label.h"
+#include "log_history.h"
+#include <memory>
+#include <new>
 #include "fancontrol.h"
 
 
@@ -732,10 +735,8 @@ FANCONTROL::CurrentTimeLocalized(char* result, size_t sizeof_result) {
 bool
 FANCONTROL::IsMinimized(void) const {
 	WINDOWPLACEMENT wp = NULLSTRUCT;
-
-	::GetWindowPlacement(this->hwndDialog, &wp);
-
-	return wp.showCmd == SW_SHOWMINIMIZED;
+	wp.length = sizeof(wp);
+	return ::GetWindowPlacement(this->hwndDialog, &wp) && wp.showCmd == SW_SHOWMINIMIZED;
 }
 
 //-------------------------------------------------------------------------
@@ -743,31 +744,15 @@ FANCONTROL::IsMinimized(void) const {
 //-------------------------------------------------------------------------
 void
 FANCONTROL::Trace(const char* text) {
-	char trace[16384] = "", datebuf[128] = "", line[512] = "";
+	char datebuf[128] = "", line[512] = "";
+	const size_t traceCapacity = 16384;
 
 	this->CurrentDateTimeLocalized(datebuf, sizeof(datebuf));
 
-	if (strlen(text))
-		sprintf_s(line, sizeof(line), "[%s] %s\r\n", datebuf, text);
+	if (text && *text)
+		_snprintf_s(line, sizeof(line), _TRUNCATE, "[%s] %s\r\n", datebuf, text);
 	else
 		strcpy_s(line, sizeof(line), "\r\n");
-
-	::GetDlgItemText(this->hwndDialog, 9200, trace, sizeof(trace) - strlen(line) - 1);
-
-	strcat_s(trace, sizeof(trace), line);
-
-	// display 100 lines max
-	char* p = trace + strlen(trace);
-	int linecount = 0;
-
-	while (p >= trace) {
-		if (*p == '\n') {
-			linecount++;
-			if (linecount > 100)
-				break;
-		}
-		p--;
-	}
 
 	// write logfile
 	if (this->Log2File == 1) {
@@ -779,9 +764,15 @@ FANCONTROL::Trace(const char* text) {
 		}
 	}
 
-	// redisplay log and scroll to bottom
-	::SetDlgItemText(this->hwndDialog, 9200, p + 1);
-	::SendDlgItemMessage(this->hwndDialog, 9200, EM_SETSEL, strlen(trace) - 2, strlen(trace) - 2);
+	// Preserve file logging even if the optional display allocation fails.
+	std::unique_ptr<char[]> trace(new (std::nothrow) char[traceCapacity]());
+	if (!trace) return;
+	::GetDlgItemText(this->hwndDialog, 9200, trace.get(), static_cast<int>(traceCapacity - strlen(line) - 1));
+	strcat_s(trace.get(), traceCapacity, line);
+	const char* visible = trace.get() + RecentLogOffset(trace.get(), 100);
+	::SetDlgItemText(this->hwndDialog, 9200, visible);
+	const size_t end = strlen(visible);
+	::SendDlgItemMessage(this->hwndDialog, 9200, EM_SETSEL, end, end);
 	::SendDlgItemMessage(this->hwndDialog, 9200, EM_LINESCROLL, 0, 9999);
 }
 

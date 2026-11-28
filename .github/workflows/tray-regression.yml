@@ -14,6 +14,9 @@ on:
       - 'fancontrol/approot.cpp'
       - 'fancontrol/error_text.h'
       - 'tests/error_text_test.cpp'
+      - 'fancontrol/log_history.h'
+      - 'tests/log_history_test.cpp'
+      - 'fancontrol/winstuff.cpp'
       - '.github/workflows/tray-regression.yml'
   workflow_dispatch:
 
@@ -48,3 +51,7 @@ jobs:
           cl /nologo /EHsc /W4 /std:c++17 /D_MBCS tests\error_text_test.cpp /Fe:error_text_test.exe
           if errorlevel 1 exit /b 1
           error_text_test.exe
+          if errorlevel 1 exit /b 1
+          cl /nologo /EHsc /W4 /std:c++17 tests\log_history_test.cpp /Fe:log_history_test.exe
+          if errorlevel 1 exit /b 1
+          log_history_test.exe
