@@ -3,11 +3,13 @@
 #include <string.h>
 
 
-CDynamicIcon::CDynamicIcon(const char *line1, const char *line2, const int iFarbeIconA, const int iFontIconA) {
+CDynamicIcon::CDynamicIcon(const char *line1, const char *line2, const int iFarbeIconA, const int iFontIconA)
+    : memDC1_(NULL), memDC2_(NULL), oldBmp_1(NULL), oldBmp_2(NULL),
+      iconBmp_(NULL), iconMaskBmp_(NULL), hOldBrush(NULL), rgn(NULL), icon_(NULL) {
     //3 chars per line
     char _line1[4], _line2[4];
-    strncpy_s(_line1, sizeof(_line1), line1, 3);
-    strncpy_s(_line2, sizeof(_line2), line2, 3);
+    strncpy_s(_line1, sizeof(_line1), line1 ? line1 : "", 3);
+    strncpy_s(_line2, sizeof(_line2), line2 ? line2 : "", 3);
     _line1[3] = 0;
     _line2[3] = 0;
 
@@ -15,14 +17,41 @@ CDynamicIcon::CDynamicIcon(const char *line1, const char *line2, const int iFarb
     //TODO: implement errorhandling
 
     HDC hDC = GetDC(0);
+    if (!hDC) return;
+
+    // The member bitmaps remain owned by this object even on early return.
+    const auto releaseDrawingResources = [&]() {
+        if (memDC1_) {
+            if (oldBmp_1 && (HGDIOBJ) oldBmp_1 != HGDI_ERROR)
+                SelectObject(memDC1_, oldBmp_1);
+            DeleteDC(memDC1_);
+            memDC1_ = NULL;
+        }
+        if (memDC2_) {
+            if (oldBmp_2 && (HGDIOBJ) oldBmp_2 != HGDI_ERROR)
+                SelectObject(memDC2_, oldBmp_2);
+            DeleteDC(memDC2_);
+            memDC2_ = NULL;
+        }
+        ReleaseDC(0, hDC);
+    };
 
     memDC1_ = CreateCompatibleDC(hDC);
     memDC2_ = CreateCompatibleDC(hDC);
     iconBmp_ = CreateCompatibleBitmap(hDC, iconWidth_, iconHeight_);
 
     iconMaskBmp_ = CreateCompatibleBitmap(hDC, iconWidth_, iconHeight_);
+    if (!memDC1_ || !memDC2_ || !iconBmp_ || !iconMaskBmp_) {
+        releaseDrawingResources();
+        return;
+    }
     oldBmp_1 = (HBITMAP) SelectObject(memDC1_, (HBITMAP) iconBmp_);
     oldBmp_2 = (HBITMAP) SelectObject(memDC2_, (HBITMAP) iconMaskBmp_);
+    if (!oldBmp_1 || !oldBmp_2 ||
+        (HGDIOBJ) oldBmp_1 == HGDI_ERROR || (HGDIOBJ) oldBmp_2 == HGDI_ERROR) {
+        releaseDrawingResources();
+        return;
+    }
 
     // prepare mask
     HBRUSH hBrush = CreateSolidBrush(RGB(255, 255, 255));
@@ -81,7 +110,8 @@ CDynamicIcon::CDynamicIcon(const char *line1, const char *line2, const int iFarb
 
     hfnt = this->CreateFont(memDC1_);
 
-    if (hOldFont = (HFONT) SelectObject(memDC1_, hfnt)) {
+    if (hfnt && (hOldFont = (HFONT) SelectObject(memDC1_, hfnt)) &&
+        (HGDIOBJ) hOldFont != HGDI_ERROR) {
         //SetBkColor(memDC1_,RGB(255,0,0));
         SetBkMode(memDC1_, TRANSPARENT);
         //TODO: Textcolors
@@ -102,16 +132,12 @@ CDynamicIcon::CDynamicIcon(const char *line1, const char *line2, const int iFarb
 
         SelectObject(memDC1_, hOldFont);
     }
-    DeleteObject(hfnt);
+    if (hfnt) DeleteObject(hfnt);
 
     DeleteObject(hBrush);
     DeleteObject(rgn);
 
-    SelectObject(memDC1_, (HBITMAP) oldBmp_1);
-    DeleteDC(memDC1_);
-    SelectObject(memDC2_, (HBITMAP) oldBmp_2);
-    DeleteDC(memDC2_);
-    DeleteDC(hDC);
+    releaseDrawingResources();
 
     ICONINFO ii = {TRUE, 0, 0, iconMaskBmp_, iconBmp_};
     icon_ = CreateIconIndirect(&ii);
@@ -119,9 +145,9 @@ CDynamicIcon::CDynamicIcon(const char *line1, const char *line2, const int iFarb
 }
 
 CDynamicIcon::~CDynamicIcon() {
-    DestroyIcon(icon_);
-    DeleteObject(iconBmp_);
-    DeleteObject(iconMaskBmp_);
+    if (icon_) DestroyIcon(icon_);
+    if (iconBmp_) DeleteObject(iconBmp_);
+    if (iconMaskBmp_) DeleteObject(iconMaskBmp_);
 }
 
 HICON CDynamicIcon::GetHIcon() {

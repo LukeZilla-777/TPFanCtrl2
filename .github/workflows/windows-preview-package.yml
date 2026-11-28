@@ -1,0 +1,43 @@
+name: Windows preview package
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build application and tray helpers
+        shell: pwsh
+        run: |
+          foreach ($solution in @('fancontrol/fancontrol.sln', 'TPFCIcon/TPFCIcon.sln', 'TPFCIcon_noballons/TPFCIcon.sln')) {
+            msbuild $solution /t:Build /p:Configuration=Release /p:Platform=Win32
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Stage preview
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path package | Out-Null
+          foreach ($path in @('fancontrol/Release/TPFanControl.exe', 'TPFCIcon/Release/tpfcicon.exe', 'TPFCIcon_noballons/Release/tpfcicon_noballons.exe', 'fancontrol/TPFanControl.ini', 'LICENSE')) {
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing expected file: $path" }
+            Copy-Item -LiteralPath $path -Destination package
+          }
+          @'
+          TPFC PREVIEW — NOT HARDWARE VALIDATED
+          
+          This is a portable preview, not an installer. TVicPort is required separately;
+          see https://github.com/LukeZilla-777/TPFanCtrl2#requirements .
+          Run TPFanControl.exe as administrator. Keep TPFanControl.ini beside it.
+          Application, driver, real fan and firmware behavior have not been validated
+          on a physical ThinkPad. Startup with Windows is not configured.
+          '@ | Set-Content -Encoding UTF8 package/README-PREVIEW.txt
+          Get-FileHash package/* -Algorithm SHA256 | Format-Table -AutoSize | Out-String -Width 300 | Set-Content -Encoding UTF8 package/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TPFC-Windows-preview
+          path: package/
+          if-no-files-found: error

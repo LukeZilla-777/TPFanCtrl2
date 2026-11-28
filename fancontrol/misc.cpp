@@ -17,6 +17,12 @@
 // --------------------------------------------------------------
 #include "_prec.h"
 #include "tools.h"
+#include "menu_label.h"
+#include "log_history.h"
+#include "curve_capacity.h"
+#include "curve_entry.h"
+#include <memory>
+#include <new>
 #include "fancontrol.h"
 
 
@@ -29,6 +35,15 @@ FANCONTROL::ReadConfig(const char* configfile)
 	char buf[1024];
 
 	int i, ok = false, lcnt1 = 0, lcnt2 = 0;
+	CurveCapacity curve1(static_cast<int>(ARRAYMAX(this->SmartLevels)));
+	CurveCapacity curve2(static_cast<int>(ARRAYMAX(this->SmartLevels2)));
+	bool invalidCurve = false;
+	SMARTENTRY originalLevels[32];
+	SMARTENTRY1 originalLevels1[32];
+	SMARTENTRY2 originalLevels2[32];
+	memcpy(originalLevels, this->SmartLevels, sizeof(originalLevels));
+	memcpy(originalLevels1, this->SmartLevels1, sizeof(originalLevels1));
+	memcpy(originalLevels2, this->SmartLevels2, sizeof(originalLevels2));
 
 	int ProcessPriority = 2;
 
@@ -103,24 +118,12 @@ FANCONTROL::ReadConfig(const char* configfile)
 			}
 
 			if (_strnicmp(buf, "MenuLabelSM1=", 13) == 0) {
-				char* p = buf + 13, * p2 = this->MenuLabelSM1;
-				while (*p != '/') {	// copy until '/' excluding tab, carr ret, new line
-					if (*p != '\t' && *p != '\r' && *p != '\n')
-						*p2++ = *p;
-					p++;
-				}
-				*p2 = '\0';
+				CopyMenuLabel(this->MenuLabelSM1, sizeof(this->MenuLabelSM1), buf + 13);
 				continue;
 			}
 
 			if (_strnicmp(buf, "MenuLabelSM2=", 13) == 0) {
-				char* p = buf + 13, * p2 = this->MenuLabelSM2;
-				while (*p != '/') {	// copy until '/' excluding tab, carr ret, new line
-					if (*p != '\t' && *p != '\r' && *p != '\n')
-						*p2++ = *p;
-					p++;
-				}
-				*p2 = '\0';
+				CopyMenuLabel(this->MenuLabelSM2, sizeof(this->MenuLabelSM2), buf + 13);
 				continue;
 			}
 
@@ -142,14 +145,20 @@ FANCONTROL::ReadConfig(const char* configfile)
 			}
 
 			if (_strnicmp(buf, "level=", 6) == 0) {
-				sscanf_s(buf + 6, "%d %d %d %d", &this->SmartLevels[lcnt1].temp, &this->SmartLevels[lcnt1].fan, &this->SmartLevels[lcnt1].hystUp, &this->SmartLevels[lcnt1].hystDown);
-				sscanf_s(buf + 6, "%d %d %d %d", &this->SmartLevels1[lcnt1].temp1, &this->SmartLevels1[lcnt1].fan1, &this->SmartLevels1[lcnt1].hystUp1, &this->SmartLevels1[lcnt1].hystDown1);
+				CurveEntry entry;
+				if (!parse_curve_entry(buf + 6, entry)) { invalidCurve = true; continue; }
+				if (!curve1.accept()) continue;
+				this->SmartLevels[lcnt1] = {entry.temp, entry.fan, entry.hystUp, entry.hystDown};
+				this->SmartLevels1[lcnt1] = {entry.temp, entry.fan, entry.hystUp, entry.hystDown};
 				lcnt1++;
 				continue;
 			}
 
 			if (_strnicmp(buf, "level2=", 7) == 0) {
-				sscanf_s(buf + 7, "%d %d %d %d", &this->SmartLevels2[lcnt2].temp2, &this->SmartLevels2[lcnt2].fan2, &this->SmartLevels2[lcnt2].hystUp2, &this->SmartLevels2[lcnt2].hystDown2);
+				CurveEntry entry;
+				if (!parse_curve_entry(buf + 7, entry)) { invalidCurve = true; continue; }
+				if (!curve2.accept()) continue;
+				this->SmartLevels2[lcnt2] = {entry.temp, entry.fan, entry.hystUp, entry.hystDown};
 				lcnt2++;
 				continue;
 			}
@@ -504,6 +513,17 @@ FANCONTROL::ReadConfig(const char* configfile)
 				(DLGPROC)BaseDlgProc,
 				(LPARAM)this);
 
+		// Do not run a silently truncated fan curve. Restore both profiles and
+		// disable control until the configuration has been corrected.
+		if (invalidCurve || curve1.overflowed() || curve2.overflowed()) {
+			memcpy(this->SmartLevels, originalLevels, sizeof(originalLevels));
+			memcpy(this->SmartLevels1, originalLevels1, sizeof(originalLevels1));
+			memcpy(this->SmartLevels2, originalLevels2, sizeof(originalLevels2));
+			lcnt1 = lcnt2 = 0;
+			this->ActiveMode = 0;
+			this->Trace("Invalid fan curve or more than 31 entries per profile; fan control disabled.");
+		}
+
 		// end marker for smart levels array
 		if (lcnt1) {
 			this->SmartLevels[lcnt1].temp = -1;
@@ -699,24 +719,15 @@ FANCONTROL::ReadConfig(const char* configfile)
 //-------------------------------------------------------------------------
 void
 FANCONTROL::CurrentDateTimeLocalized(char* result, size_t sizeof_result) {
-	SYSTEMTIME s;
+	if (!result || sizeof_result == 0) return;
+	SYSTEMTIME s = {};
 	::GetLocalTime(&s);
-
-	char otfmt[64] = "HH:mm:ss", otime[64];
-	char odfmt[128], odate[64];
-
-	::GetLocaleInfo(LOCALE_USER_DEFAULT, LOCALE_STIMEFORMAT, otfmt, sizeof(otfmt));
-
-	::GetTimeFormat(LOCALE_USER_DEFAULT, 0, &s, otfmt, otime, sizeof(otime));
-
-	::GetLocaleInfo(LOCALE_USER_DEFAULT, LOCALE_SSHORTDATE, odfmt, sizeof(odfmt));
-
-	::GetDateFormat(LOCALE_USER_DEFAULT, 0, &s, odfmt, odate, sizeof(odate));
-
-	setzero(result, sizeof_result);
-	strncpy_s(result, sizeof_result, odate, sizeof_result - 2);
-	strcat_s(result, sizeof_result, " ");
-	strncat_s(result, sizeof_result, otime, sizeof_result - strlen(result) - 1);
+	char odate[64] = {}, otime[64] = {};
+	if (!::GetDateFormat(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &s, NULL, odate, sizeof(odate)))
+		sprintf_s(odate, sizeof(odate), "%04u-%02u-%02u", unsigned(s.wYear), unsigned(s.wMonth), unsigned(s.wDay));
+	if (!::GetTimeFormat(LOCALE_USER_DEFAULT, 0, &s, NULL, otime, sizeof(otime)))
+		sprintf_s(otime, sizeof(otime), "%02u:%02u:%02u", unsigned(s.wHour), unsigned(s.wMinute), unsigned(s.wSecond));
+	_snprintf_s(result, sizeof_result, _TRUNCATE, "%s %s", odate, otime);
 }
 
 //-------------------------------------------------------------------------
@@ -724,17 +735,13 @@ FANCONTROL::CurrentDateTimeLocalized(char* result, size_t sizeof_result) {
 //-------------------------------------------------------------------------
 void
 FANCONTROL::CurrentTimeLocalized(char* result, size_t sizeof_result) {
-	SYSTEMTIME s;
+	if (!result || sizeof_result == 0) return;
+	SYSTEMTIME s = {};
 	::GetLocalTime(&s);
-
-	char otfmt[64] = "HH:mm:ss", otime[64];
-
-	::GetLocaleInfo(LOCALE_USER_DEFAULT, LOCALE_STIMEFORMAT, otfmt, sizeof(otfmt));
-
-	::GetTimeFormat(LOCALE_USER_DEFAULT, 0, &s, otfmt, otime, sizeof(otime));
-
-	setzero(result, sizeof_result);
-	strncat_s(result, sizeof_result, otime, sizeof_result - 1);
+	char otime[64] = {};
+	if (!::GetTimeFormat(LOCALE_USER_DEFAULT, 0, &s, NULL, otime, sizeof(otime)))
+		sprintf_s(otime, sizeof(otime), "%02u:%02u:%02u", unsigned(s.wHour), unsigned(s.wMinute), unsigned(s.wSecond));
+	strncpy_s(result, sizeof_result, otime, _TRUNCATE);
 }
 
 //-------------------------------------------------------------------------
@@ -743,10 +750,8 @@ FANCONTROL::CurrentTimeLocalized(char* result, size_t sizeof_result) {
 bool
 FANCONTROL::IsMinimized(void) const {
 	WINDOWPLACEMENT wp = NULLSTRUCT;
-
-	::GetWindowPlacement(this->hwndDialog, &wp);
-
-	return wp.showCmd == SW_SHOWMINIMIZED;
+	wp.length = sizeof(wp);
+	return ::GetWindowPlacement(this->hwndDialog, &wp) && wp.showCmd == SW_SHOWMINIMIZED;
 }
 
 //-------------------------------------------------------------------------
@@ -754,31 +759,19 @@ FANCONTROL::IsMinimized(void) const {
 //-------------------------------------------------------------------------
 void
 FANCONTROL::Trace(const char* text) {
-	char trace[16384] = "", datebuf[128] = "", line[512] = "";
+	char datebuf[128] = "", line[512] = "";
+	const size_t traceCapacity = 16384;
 
 	this->CurrentDateTimeLocalized(datebuf, sizeof(datebuf));
 
-	if (strlen(text))
-		sprintf_s(line, sizeof(line), "[%s] %s\r\n", datebuf, text);
-	else
-		strcpy_s(line, sizeof(line), "\r\n");
-
-	::GetDlgItemText(this->hwndDialog, 9200, trace, sizeof(trace) - strlen(line) - 1);
-
-	strcat_s(trace, sizeof(trace), line);
-
-	// display 100 lines max
-	char* p = trace + strlen(trace);
-	int linecount = 0;
-
-	while (p >= trace) {
-		if (*p == '\n') {
-			linecount++;
-			if (linecount > 100)
-				break;
+	if (text && *text) {
+		if (_snprintf_s(line, sizeof(line), _TRUNCATE, "[%s] %s\r\n", datebuf, text) < 0) {
+			line[sizeof(line) - 3] = '\r';
+			line[sizeof(line) - 2] = '\n';
+			line[sizeof(line) - 1] = '\0';
 		}
-		p--;
-	}
+	} else
+		strcpy_s(line, sizeof(line), "\r\n");
 
 	// write logfile
 	if (this->Log2File == 1) {
@@ -790,9 +783,15 @@ FANCONTROL::Trace(const char* text) {
 		}
 	}
 
-	// redisplay log and scroll to bottom
-	::SetDlgItemText(this->hwndDialog, 9200, p + 1);
-	::SendDlgItemMessage(this->hwndDialog, 9200, EM_SETSEL, strlen(trace) - 2, strlen(trace) - 2);
+	// Preserve file logging even if the optional display allocation fails.
+	std::unique_ptr<char[]> trace(new (std::nothrow) char[traceCapacity]());
+	if (!trace) return;
+	::GetDlgItemText(this->hwndDialog, 9200, trace.get(), static_cast<int>(traceCapacity));
+	if (!AppendRecentLog(trace.get(), traceCapacity, line, 100)) return;
+	const char* visible = trace.get();
+	::SetDlgItemText(this->hwndDialog, 9200, visible);
+	const size_t end = strlen(visible);
+	::SendDlgItemMessage(this->hwndDialog, 9200, EM_SETSEL, end, end);
 	::SendDlgItemMessage(this->hwndDialog, 9200, EM_LINESCROLL, 0, 9999);
 }
 
@@ -802,10 +801,7 @@ FANCONTROL::Tracecsv(const char* text) {
 
 	this->CurrentTimeLocalized(datebuf, sizeof(datebuf));
 
-	if (strlen(text))
-		sprintf_s(line, sizeof(line), "%s; %s\r\n", datebuf, text);
-	else
-		strcpy_s(line, sizeof(line), "\r\n");
+	if (!FormatCsvLogRow(line, datebuf, text)) return;
 
 	// write logfile
 	if (this->Log2csv == 1) {
@@ -820,14 +816,8 @@ FANCONTROL::Tracecsv(const char* text) {
 
 void
 FANCONTROL::Tracecsvod(const char* text) {
-	char datebuf[128] = "", line[512] = "";
-
-	this->CurrentDateTimeLocalized(datebuf, sizeof(datebuf));
-
-	if (strlen(text))
-		sprintf_s(line, sizeof(line), "%s\r\n", text);
-	else
-		strcpy_s(line, sizeof(line), "\r\n");
+	char line[512] = "";
+	if (!FormatCsvLogRow(line, nullptr, text)) return;
 
 	// write logfile
 	if (this->Log2csv == 1) {

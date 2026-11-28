@@ -10,22 +10,36 @@ class CTaskbarTextIcon
 	private:
 
 		CDynamicIcon *m_pDicon;
-		int iFarbeIconC;
-		int iFontIconC;
-		LPCTSTR aTooltipC;
+		int renderedColor = 0;
+		int renderedFont = 0;
+		char renderedLine1[4] = {}, renderedLine2[4] = {};
 
 		void _createdicon(const int iFarbeIconC, LPCTSTR aTooltipC, const int iFontIconC) 
 			{	
-			if(m_pSystray) m_pSystray->SetTooltipText(aTooltipC);
+			if(m_pSystray) m_pSystray->SetTooltipText(aTooltipC ? aTooltipC : "");
+			if (m_pDicon && renderedColor == iFarbeIconC && renderedFont == iFontIconC &&
+				strcmp(renderedLine1, m_line1) == 0 && strcmp(renderedLine2, m_line2) == 0) {
+				// Reuse the GDI image; still allow the shell to retry its update.
+				if(m_pSystray) m_pSystray->SetIcon(m_pDicon->GetHIcon());
+				return;
+			}
 			CDynamicIcon* pDiconTemp = new CDynamicIcon(m_line1, m_line2, iFarbeIconC, iFontIconC);
+			if(!pDiconTemp->GetHIcon()) {
+				delete pDiconTemp;
+				return;
+			}
 			if(m_pSystray) m_pSystray->SetIcon(pDiconTemp->GetHIcon());
 			if(m_pDicon)delete m_pDicon;
 			m_pDicon = pDiconTemp;
+			renderedColor = iFarbeIconC;
+			renderedFont = iFontIconC;
+			strcpy_s(renderedLine1, sizeof(renderedLine1), m_line1);
+			strcpy_s(renderedLine2, sizeof(renderedLine2), m_line2);
 			};
 
 		void _ballondicon(LPCTSTR szText,LPCTSTR szTitle,DWORD dwIcon,UINT uTimeout) 
 			{
-			if(m_pDicon) m_pSystray->ShowBalloon(szText, szTitle, dwIcon, uTimeout);
+			if(m_pDicon && m_pSystray) m_pSystray->ShowBalloon(szText, szTitle, dwIcon, uTimeout);
 			};
 
 		void _createsystray
@@ -37,6 +51,7 @@ class CTaskbarTextIcon
 			LPCTSTR aTooltipC
 		 ) 
 			{
+			if(!m_pDicon || !m_pDicon->GetHIcon()) return;
 			if(m_pSystray) delete m_pSystray;
 			m_pSystray = new CSystemTray();
 			m_pSystray->Create
@@ -44,7 +59,7 @@ class CTaskbarTextIcon
 						hInst,
 						hWnd, 
 						uCallbackMessage,
-						aTooltipC,   // tooltip
+						aTooltipC ? aTooltipC : "",   // tooltip
 						m_pDicon->GetHIcon(),
 						0
 						);  
@@ -62,8 +77,8 @@ class CTaskbarTextIcon
 
 		void _setlines(const char* line1,const char* line2) 
 		{
-        strncpy_s(m_line1,sizeof(m_line1),line1,3);
-        strncpy_s(m_line2,sizeof(m_line2),line2,3);
+        strncpy_s(m_line1,sizeof(m_line1),line1 ? line1 : "",3);
+        strncpy_s(m_line2,sizeof(m_line2),line2 ? line2 : "",3);
         m_line1[LINESLEN-1] = 0;
         m_line2[LINESLEN-1] = 0;
 		};

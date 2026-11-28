@@ -10,6 +10,10 @@ jobs:
   analyze:
     name: MSVC Code Analysis
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [Debug, Release]
 
     steps:
       - name: Checkout
@@ -21,17 +25,27 @@ jobs:
       - name: Run MSBuild with Code Analysis
         run: |
           msbuild fancontrol/fancontrol.sln `
-            /p:Configuration=Debug `
+            /p:Configuration=${{ matrix.configuration }} `
             /p:Platform=Win32 `
             /p:EnableMicrosoftCodeAnalysis=true `
             /p:RunCodeAnalysis=true `
-            /t:Build
+            /t:Build `
+            /fl `
+            '/flp:logfile=msbuild-analysis.log;verbosity=normal;encoding=UTF-8'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test and enforce warning regression audit
+        run: |
+          python -m unittest discover -s tests -p test_warning_audit.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/warning_audit.py msbuild-analysis.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload Analysis Log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-log
+          name: build-log-${{ matrix.configuration }}
           path: |
             **/*.log
             **/Debug/*.log
