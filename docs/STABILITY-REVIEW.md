@@ -15,3 +15,9 @@ Baseline: 15e41f54c9452e5c36e514f9b330c7b6e3e47703; both Windows workflows passe
 - Remaining compiler warnings must be checked against new logs. Deprecated APIs in bundled third-party tray code require license and compatibility review. Timer warnings in cooling-related code require qualified hardware/firmware validation; do not change timer or control semantics solely to silence a warning.
 - Broader malformed configuration audit remains open. Display labels are bounded; no claim about validation of control settings.
 - No hardware/driver or fan-control algorithm changes. No release or installer published.
+
+## Follow-up: bounded log history and CSV (2026-11-28)
+- Baseline 6a02866: Debug and Release MSVC analysis both passed, isolated regression passed (GDI 9→9, USER 1→1, menu labels, error text, history). Six distinct MSVC warning sites remained per build: three timing sites, two third-party API diagnostics, one tooltip copy.
+- Fixed tooltip copy only; other sites remain deferred as above.
+- Preserve newest display history when capacity is reached; count partial final lines; reject oversized CSV rows rather than output corrupt partial records. Normal CSV format unchanged. These changes affect reporting only.
+- Local isolated GCC check: baseline partial-tail test failed as expected; corrected helper passed 14 checks with undefined-behaviour and bounds sanitizers. Windows integration verification pending at commit time.

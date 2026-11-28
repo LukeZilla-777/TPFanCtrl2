@@ -758,9 +758,9 @@ FANCONTROL::Trace(const char* text) {
 	// Preserve file logging even if the optional display allocation fails.
 	std::unique_ptr<char[]> trace(new (std::nothrow) char[traceCapacity]());
 	if (!trace) return;
-	::GetDlgItemText(this->hwndDialog, 9200, trace.get(), static_cast<int>(traceCapacity - strlen(line) - 1));
-	strcat_s(trace.get(), traceCapacity, line);
-	const char* visible = trace.get() + RecentLogOffset(trace.get(), 100);
+	::GetDlgItemText(this->hwndDialog, 9200, trace.get(), static_cast<int>(traceCapacity));
+	if (!AppendRecentLog(trace.get(), traceCapacity, line, 100)) return;
+	const char* visible = trace.get();
 	::SetDlgItemText(this->hwndDialog, 9200, visible);
 	const size_t end = strlen(visible);
 	::SendDlgItemMessage(this->hwndDialog, 9200, EM_SETSEL, end, end);
@@ -773,10 +773,7 @@ FANCONTROL::Tracecsv(const char* text) {
 
 	this->CurrentTimeLocalized(datebuf, sizeof(datebuf));
 
-	if (strlen(text))
-		sprintf_s(line, sizeof(line), "%s; %s\r\n", datebuf, text);
-	else
-		strcpy_s(line, sizeof(line), "\r\n");
+	if (!FormatCsvLogRow(line, datebuf, text)) return;
 
 	// write logfile
 	if (this->Log2csv == 1) {
@@ -791,14 +788,8 @@ FANCONTROL::Tracecsv(const char* text) {
 
 void
 FANCONTROL::Tracecsvod(const char* text) {
-	char datebuf[128] = "", line[512] = "";
-
-	this->CurrentDateTimeLocalized(datebuf, sizeof(datebuf));
-
-	if (strlen(text))
-		sprintf_s(line, sizeof(line), "%s\r\n", text);
-	else
-		strcpy_s(line, sizeof(line), "\r\n");
+	char line[512] = "";
+	if (!FormatCsvLogRow(line, nullptr, text)) return;
 
 	// write logfile
 	if (this->Log2csv == 1) {

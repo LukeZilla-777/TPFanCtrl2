@@ -1696,7 +1696,7 @@ void FANCONTROL::ProcessTextIcons(void) {
 
 	this->iFarbeIconB = icon;
 
-	lstrcpyn(myszTip, this->Title2, sizeof(myszTip) - 1);
+	strncpy_s(myszTip, sizeof(myszTip), this->Title2, sizeof(myszTip) - 2);
 
 	if (pTextIconMutex->Lock(100)) {
 		//INIT ppTbTextIcon
