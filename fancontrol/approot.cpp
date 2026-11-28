@@ -1,5 +1,6 @@
 #include "_prec.h"
 #include "approot.h"
+#include "error_text.h"
 #include "fancontrol.h"
 #include "TVicPort.h"
 
@@ -148,25 +149,10 @@ DWORD UninstallService(bool quiet) {
     return 0;
 }
 
-void ShowError(DWORD ec, const char *description) { 
-    char *msgBuf;
-
-    FormatMessage(
-        FORMAT_MESSAGE_ALLOCATE_BUFFER | 
-        FORMAT_MESSAGE_FROM_SYSTEM,
-        NULL,
-        ec,
-        MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
-        (LPTSTR) &msgBuf,
-        0, NULL );
-
-    size_t dispBuf_len = strlen(msgBuf) + strlen(description) + 40;
-    char *dispBuf = (char *)LocalAlloc(LMEM_ZEROINIT, dispBuf_len); 
-    sprintf_s(dispBuf, dispBuf_len, "%s, error code %d: %s", description, ec, msgBuf); 
-    MessageBox(NULL, dispBuf, "Error", MB_OK); 
-
-    LocalFree(msgBuf);
-    LocalFree(dispBuf);
+void ShowError(DWORD ec, const char *description) {
+    char text[1024];
+    FormatErrorText(ec, description, text);
+    MessageBox(NULL, text, "Error", MB_OK);
 }
 
 void ShowMessage(const char *title, const char *description) { 
