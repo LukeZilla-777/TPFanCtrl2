@@ -19,6 +19,7 @@
 #include "tools.h"
 #include "menu_label.h"
 #include "log_history.h"
+#include "curve_capacity.h"
 #include <memory>
 #include <new>
 #include "fancontrol.h"
@@ -33,6 +34,14 @@ FANCONTROL::ReadConfig(const char* configfile)
 	char buf[1024];
 
 	int i, ok = false, lcnt1 = 0, lcnt2 = 0;
+	CurveCapacity curve1(static_cast<int>(ARRAYMAX(this->SmartLevels)));
+	CurveCapacity curve2(static_cast<int>(ARRAYMAX(this->SmartLevels2)));
+	SMARTENTRY originalLevels[32];
+	SMARTENTRY1 originalLevels1[32];
+	SMARTENTRY2 originalLevels2[32];
+	memcpy(originalLevels, this->SmartLevels, sizeof(originalLevels));
+	memcpy(originalLevels1, this->SmartLevels1, sizeof(originalLevels1));
+	memcpy(originalLevels2, this->SmartLevels2, sizeof(originalLevels2));
 
 	int ProcessPriority = 2;
 
@@ -134,6 +143,7 @@ FANCONTROL::ReadConfig(const char* configfile)
 			}
 
 			if (_strnicmp(buf, "level=", 6) == 0) {
+				if (!curve1.accept()) continue;
 				sscanf_s(buf + 6, "%d %d %d %d", &this->SmartLevels[lcnt1].temp, &this->SmartLevels[lcnt1].fan, &this->SmartLevels[lcnt1].hystUp, &this->SmartLevels[lcnt1].hystDown);
 				sscanf_s(buf + 6, "%d %d %d %d", &this->SmartLevels1[lcnt1].temp1, &this->SmartLevels1[lcnt1].fan1, &this->SmartLevels1[lcnt1].hystUp1, &this->SmartLevels1[lcnt1].hystDown1);
 				lcnt1++;
@@ -141,6 +151,7 @@ FANCONTROL::ReadConfig(const char* configfile)
 			}
 
 			if (_strnicmp(buf, "level2=", 7) == 0) {
+				if (!curve2.accept()) continue;
 				sscanf_s(buf + 7, "%d %d %d %d", &this->SmartLevels2[lcnt2].temp2, &this->SmartLevels2[lcnt2].fan2, &this->SmartLevels2[lcnt2].hystUp2, &this->SmartLevels2[lcnt2].hystDown2);
 				lcnt2++;
 				continue;
@@ -495,6 +506,17 @@ FANCONTROL::ReadConfig(const char* configfile)
 				HWND_DESKTOP,
 				(DLGPROC)BaseDlgProc,
 				(LPARAM)this);
+
+		// Do not run a silently truncated fan curve. Restore both profiles and
+		// disable control until the configuration has been corrected.
+		if (curve1.overflowed() || curve2.overflowed()) {
+			memcpy(this->SmartLevels, originalLevels, sizeof(originalLevels));
+			memcpy(this->SmartLevels1, originalLevels1, sizeof(originalLevels1));
+			memcpy(this->SmartLevels2, originalLevels2, sizeof(originalLevels2));
+			lcnt1 = lcnt2 = 0;
+			this->ActiveMode = 0;
+			this->Trace("Fan curve has too many entries (maximum 31 per profile); fan control disabled.");
+		}
 
 		// end marker for smart levels array
 		if (lcnt1) {

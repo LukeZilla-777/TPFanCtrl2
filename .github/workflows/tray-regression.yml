@@ -10,6 +10,8 @@ on:
       - 'tests/tray_update_test.cpp'
       - 'fancontrol/menu_label.h'
       - 'fancontrol/misc.cpp'
+      - 'fancontrol/curve_capacity.h'
+      - 'tests/curve_capacity_test.cpp'
       - 'tests/menu_label_test.cpp'
       - 'fancontrol/approot.cpp'
       - 'fancontrol/error_text.h'
@@ -55,3 +57,9 @@ jobs:
           cl /nologo /EHsc /W4 /std:c++17 tests\log_history_test.cpp /Fe:log_history_test.exe
           if errorlevel 1 exit /b 1
           log_history_test.exe
+
+          if errorlevel 1 exit /b 1
+          cl /nologo /EHsc /W4 /std:c++17 tests\curve_capacity_test.cpp /Fe:curve_capacity_test.exe
+          if errorlevel 1 exit /b 1
+          curve_capacity_test.exe
+          if errorlevel 1 exit /b 1
