@@ -20,8 +20,8 @@ public:
     int down(int i) const { return SmartLevels[i].hystDown; }
     int temp1(int i) const { return SmartLevels1[i].temp1; }
     int temp2(int i) const { return SmartLevels2[i].temp2; }
-    void hotkey(int id) { WindowProc(NULL, WM_HOTKEY, id, 0); }
-    void menu(int id) { WindowProc(NULL, WM_COMMAND, MAKEWPARAM(id, BN_CLICKED), 0); }
+    void hotkey(int id) { DlgProc(NULL, WM_HOTKEY, id, 0); }
+    void menu(int id) { DlgProc(NULL, WM_COMMAND, MAKEWPARAM(id, BN_CLICKED), 0); }
 };
 
 static int failure(const char* message) { std::fprintf(stderr, "%s\n", message); return 1; }
