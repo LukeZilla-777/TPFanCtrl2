@@ -125,9 +125,9 @@ TASKBARICON::TASKBARICON(HWND hwndowner, int idicon, const char* tooltip)
 	: Owner(hwndowner),
 	Id(idicon),
 	IconId(idicon),
-	osVersion(0) {
+	osVersion(0), InsideTooltipRebuild(FALSE) {
 	// ampersand must be escaped
-	strcpy_s(this->Tooltip, sizeof(Tooltip), tooltip ? tooltip : "");
+	strncpy_s(this->Tooltip, sizeof(Tooltip), tooltip ? tooltip : "", _TRUNCATE);
 
 	this->Construct();
 }
@@ -157,7 +157,7 @@ TASKBARICON::Construct() {
 	}
 
 	if (strlen(this->Tooltip)) {
-		lstrcpyn(nof.szTip, this->Tooltip, sizeof(nof.szTip) - 1);
+		strncpy_s(nof.szTip, sizeof(nof.szTip), this->Tooltip, _TRUNCATE);
 		nof.uFlags |= NIF_TIP;
 	}
 
@@ -258,11 +258,12 @@ TASKBARICON::GetIcon(void) {
 
 int
 TASKBARICON::SetTooltip(const char* tooltip) {
-	BOOL ok = 0;
+	if (!tooltip) tooltip = "";
+	BOOL ok = this->UpAndRunning;
 
 
 	if (strcmp(this->Tooltip, tooltip) != 0) {
-		strcpy_s(this->Tooltip, sizeof(Tooltip), tooltip);
+		strncpy_s(this->Tooltip, sizeof(Tooltip), tooltip, _TRUNCATE);
 
 
 		NOTIFYICONDATA nof = NULLSTRUCT;
@@ -271,7 +272,7 @@ TASKBARICON::SetTooltip(const char* tooltip) {
 		nof.hWnd = this->Owner;
 		nof.uID = this->Id;
 		nof.uFlags = NIF_TIP;
-		lstrcpyn(nof.szTip, this->Tooltip, sizeof(nof.szTip) - 1);
+		strncpy_s(nof.szTip, sizeof(nof.szTip), this->Tooltip, _TRUNCATE);
 
 
 		ok = ::Shell_NotifyIcon(NIM_MODIFY, &nof);
@@ -299,8 +300,8 @@ TASKBARICON::SetBalloon(ULONG flags, const char* title, const char* text, int ti
 	nof.uFlags = NIF_INFO;
 	nof.dwInfoFlags = flags;
 	nof.uTimeout = timeout;
-	lstrcpyn(nof.szInfo, text, sizeof(nof.szInfo) - 1);
-	lstrcpyn(nof.szInfoTitle, title, sizeof(nof.szInfoTitle) - 1);
+	strncpy_s(nof.szInfo, sizeof(nof.szInfo), text ? text : "", _TRUNCATE);
+	strncpy_s(nof.szInfoTitle, sizeof(nof.szInfoTitle), title ? title : "", _TRUNCATE);
 
 	return Shell_NotifyIcon(NIM_MODIFY, &nof);
 
@@ -476,41 +477,24 @@ MENU::InsertItem(const char* text, int id, int pos) {
 //-------------------------------------------------------------------------
 int
 MENU::Popup(HWND hwndowner, POINT* ppoint, BOOL synchtrack) {
-	POINT point;
-	HMENU hmenu, hmenuShow;
+	if (!hwndowner || !::IsWindow(hwndowner) || !this->hMenu || !::IsMenu(this->hMenu))
+		return 0;
 
+	POINT point = {};
 	if (ppoint)
 		point = *ppoint;
-	else
-		::GetCursorPos(&point);
+	else if (!::GetCursorPos(&point))
+		return 0;
 
-	hmenu = CreateMenu();
-	::AppendMenu(hmenu, MF_POPUP | MF_STRING, (UINT)
-		this->hMenu, "BLUB");
-	hmenuShow = ::GetSubMenu(hmenu, 0);
-	RECT r = { 0, 0, 10, 10 };
-
-	if (hwndowner)
-		::SetForegroundWindow(hwndowner);
-
-
+	::SetForegroundWindow(hwndowner);
 	ULONG flags = TPM_LEFTALIGN | TPM_LEFTBUTTON;
-
 	if (synchtrack & 1)
 		flags |= TPM_RETURNCMD;
-
 	if (synchtrack & TPM_RIGHTALIGN)
 		flags |= TPM_RIGHTALIGN;
 
-	int rc = ::TrackPopupMenu(hmenuShow, flags,
-		point.x, point.y, 0,
-		hwndowner, &r);
-
-	if (hwndowner)
-		::PostMessage(hwndowner, WM_NULL, 0, 0);
-
-	::RemoveMenu(hmenu, 0, MF_BYPOSITION);
-	::DestroyMenu(hmenu);
-
+	// Track the existing menu directly; the wrapper retains its original ownership.
+	int rc = ::TrackPopupMenu(this->hMenu, flags, point.x, point.y, 0, hwndowner, NULL);
+	::PostMessage(hwndowner, WM_NULL, 0, 0);
 	return rc;
 }

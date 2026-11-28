@@ -1,0 +1,91 @@
+name: Isolated tray regression
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'fancontrol/dynamicicon.*'
+      - 'fancontrol/TaskbarTextIcon.h'
+      - 'tests/tray_icon_test.cpp'
+      - 'tests/tray_update_test.cpp'
+      - 'fancontrol/menu_label.h'
+      - 'fancontrol/misc.cpp'
+      - 'fancontrol/curve_capacity.h'
+      - 'fancontrol/curve_entry.h'
+      - 'fancontrol/profile_copy.h'
+      - 'tests/profile_copy_test.cpp'
+      - 'tests/config_integration_test.cpp'
+      - 'tests/curve_entry_test.cpp'
+      - 'fancontrol/startup_delay.h'
+      - 'fancontrol/fancontrol.cpp'
+      - 'tests/startup_delay_test.cpp'
+      - 'tests/curve_capacity_test.cpp'
+      - 'tests/menu_label_test.cpp'
+      - 'fancontrol/approot.cpp'
+      - 'fancontrol/error_text.h'
+      - 'tests/error_text_test.cpp'
+      - 'fancontrol/log_history.h'
+      - 'tests/log_history_test.cpp'
+      - 'fancontrol/winstuff.cpp'
+      - '.github/workflows/tray-regression.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tray-test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile isolated tray renderer and test
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
+          if not defined VS exit /b 1
+          call "%VS%\VC\Auxiliary\Build\vcvars32.bat"
+          if errorlevel 1 exit /b 1
+          cl /nologo /EHsc /W4 /std:c++17 /D_MBCS tests\tray_icon_test.cpp fancontrol\dynamicicon.cpp /Fe:tray_icon_test.exe /link user32.lib gdi32.lib
+          if errorlevel 1 exit /b 1
+          tray_icon_test.exe
+          if errorlevel 1 exit /b 1
+          cl /nologo /EHsc /W4 /std:c++17 /D_MBCS tests\tray_update_test.cpp fancontrol\dynamicicon.cpp fancontrol\SystemTraySDK.cpp /Fe:tray_update_test.exe /link user32.lib gdi32.lib shell32.lib comctl32.lib
+          if errorlevel 1 exit /b 1
+          tray_update_test.exe
+          if errorlevel 1 exit /b 1
+          cl /nologo /EHsc /W4 /std:c++17 tests\menu_label_test.cpp /Fe:menu_label_test.exe
+          if errorlevel 1 exit /b 1
+          menu_label_test.exe
+          if errorlevel 1 exit /b 1
+          cl /nologo /EHsc /W4 /std:c++17 /D_MBCS tests\error_text_test.cpp /Fe:error_text_test.exe
+          if errorlevel 1 exit /b 1
+          error_text_test.exe
+          if errorlevel 1 exit /b 1
+          cl /nologo /EHsc /W4 /std:c++17 tests\log_history_test.cpp /Fe:log_history_test.exe
+          if errorlevel 1 exit /b 1
+          log_history_test.exe
+
+          if errorlevel 1 exit /b 1
+          cl /nologo /EHsc /W4 /std:c++17 tests\curve_capacity_test.cpp /Fe:curve_capacity_test.exe
+          if errorlevel 1 exit /b 1
+          curve_capacity_test.exe
+          if errorlevel 1 exit /b 1
+          cl /nologo /EHsc /W4 /std:c++17 tests\startup_delay_test.cpp /Fe:startup_delay_test.exe
+          if errorlevel 1 exit /b 1
+          startup_delay_test.exe
+          if errorlevel 1 exit /b 1
+          cl /nologo /EHsc /W4 /std:c++17 tests\curve_entry_test.cpp /Fe:curve_entry_test.exe
+          if errorlevel 1 exit /b 1
+          curve_entry_test.exe
+          if errorlevel 1 exit /b 1
+          cl /nologo /EHsc /W4 /std:c++17 tests\profile_copy_test.cpp /Fe:profile_copy_test.exe
+          if errorlevel 1 exit /b 1
+          profile_copy_test.exe
+          if errorlevel 1 exit /b 1
+          cl /nologo /EHsc /W3 /std:c++17 /D_MBCS /J /source-charset:utf-8 tests\config_integration_test.cpp fancontrol\fancontrol.cpp fancontrol\fanstuff.cpp fancontrol\portio.cpp fancontrol\misc.cpp fancontrol\winstuff.cpp fancontrol\dynamicicon.cpp fancontrol\SystemTraySDK.cpp /Fe:config_integration_test.exe /link user32.lib gdi32.lib shell32.lib comctl32.lib advapi32.lib
+          if errorlevel 1 exit /b 1
+          for %%s in (valid malformed sentinel limit overflow overflow2) do (
+            config_integration_test.exe %%s
+            if errorlevel 1 exit /b 1
+          )
