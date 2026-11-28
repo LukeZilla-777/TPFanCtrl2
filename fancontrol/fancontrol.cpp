@@ -20,6 +20,7 @@
 #include "taskbartexticon.h"
 #include "sysinfoapi.h"
 #include "startup_delay.h"
+#include "profile_copy.h"
 
 
 DEFINE_GUID(GUID_LIDSWITCH_STATE_CHANGE,
@@ -756,8 +757,7 @@ FANCONTROL::DlgProc(HWND
 			for (
 				int i = 0;
 				i < 32; i++) {
-				this->SmartLevels[i].temp = this->SmartLevels1[i].temp1;
-				this->SmartLevels[i].fan = this->SmartLevels1[i].fan1;
+				copy_profile1_entry(this->SmartLevels[i], this->SmartLevels1[i]);
 			}
 			::PostMessage(this->hwndDialog, WM__GETDATA, 0, 0);
 			break;
@@ -773,8 +773,7 @@ FANCONTROL::DlgProc(HWND
 			for (
 				int i = 0;
 				i < 32; i++) {
-				this->SmartLevels[i].temp = this->SmartLevels2[i].temp2;
-				this->SmartLevels[i].fan = this->SmartLevels2[i].fan2;
+				copy_profile2_entry(this->SmartLevels[i], this->SmartLevels2[i]);
 			}
 			::PostMessage(this->hwndDialog, WM__GETDATA, 0, 0);
 			break;
@@ -825,8 +824,7 @@ FANCONTROL::DlgProc(HWND
 				for (
 					int i = 0;
 					i < 32; i++) {
-					this->SmartLevels[i].temp = this->SmartLevels2[i].temp2;
-					this->SmartLevels[i].fan = this->SmartLevels2[i].fan2;
+					copy_profile2_entry(this->SmartLevels[i], this->SmartLevels2[i]);
 				}
 				::PostMessage(this->hwndDialog, WM__GETDATA, 0, 0);
 				break;
@@ -838,8 +836,7 @@ FANCONTROL::DlgProc(HWND
 				for (
 					int i = 0;
 					i < 32; i++) {
-					this->SmartLevels[i].temp = this->SmartLevels1[i].temp1;
-					this->SmartLevels[i].fan = this->SmartLevels1[i].fan1;
+					copy_profile1_entry(this->SmartLevels[i], this->SmartLevels1[i]);
 				}
 				::PostMessage(this->hwndDialog, WM__GETDATA, 0, 0);
 				break;
@@ -1273,8 +1270,7 @@ FANCONTROL::DlgProc(HWND
 					this->IndSmartLevel = 0;
 					// rüberkopieren
 					for (int i = 0;	i < 32; i++) {
-						this->SmartLevels[i].temp = this->SmartLevels1[i].temp1;
-						this->SmartLevels[i].fan = this->SmartLevels1[i].fan1;
+						copy_profile1_entry(this->SmartLevels[i], this->SmartLevels1[i]);
 					}
 					::PostMessage(this->hwndDialog, WM__GETDATA, 0, 0);
 					break;
@@ -1288,8 +1284,7 @@ FANCONTROL::DlgProc(HWND
 					this->IndSmartLevel = 1;
 
 					for (int i = 0;	i < 32; i++) {
-						this->SmartLevels[i].temp = this->SmartLevels2[i].temp2;
-						this->SmartLevels[i].fan = this->SmartLevels2[i].fan2;
+						copy_profile2_entry(this->SmartLevels[i], this->SmartLevels2[i]);
 					}
 					::PostMessage(this->hwndDialog, WM__GETDATA, 0, 0);
 					break;
