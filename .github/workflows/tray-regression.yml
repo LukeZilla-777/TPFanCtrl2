@@ -11,6 +11,9 @@ on:
       - 'fancontrol/menu_label.h'
       - 'fancontrol/misc.cpp'
       - 'fancontrol/curve_capacity.h'
+      - 'fancontrol/startup_delay.h'
+      - 'fancontrol/fancontrol.cpp'
+      - 'tests/startup_delay_test.cpp'
       - 'tests/curve_capacity_test.cpp'
       - 'tests/menu_label_test.cpp'
       - 'fancontrol/approot.cpp'
@@ -62,4 +65,8 @@ jobs:
           cl /nologo /EHsc /W4 /std:c++17 tests\curve_capacity_test.cpp /Fe:curve_capacity_test.exe
           if errorlevel 1 exit /b 1
           curve_capacity_test.exe
+          if errorlevel 1 exit /b 1
+          cl /nologo /EHsc /W4 /std:c++17 tests\startup_delay_test.cpp /Fe:startup_delay_test.exe
+          if errorlevel 1 exit /b 1
+          startup_delay_test.exe
           if errorlevel 1 exit /b 1

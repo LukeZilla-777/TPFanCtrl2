@@ -19,11 +19,29 @@
 #include "tools.h"
 #include "taskbartexticon.h"
 #include "sysinfoapi.h"
+#include "startup_delay.h"
 
 
 DEFINE_GUID(GUID_LIDSWITCH_STATE_CHANGE,
     0xba3e0f4d, 0xb817, 0x4094,
     0xa2, 0xd1, 0xd5, 0x63, 0x79, 0xe6, 0xa0, 0xf3);
+
+// GetTickCount64 is resolved dynamically to retain the existing Windows target.
+// The fallback is only for systems older than Vista and cannot identify uptimes
+// above the 32-bit tick counter's wrap interval.
+static ULONGLONG StartupTickCount() {
+    typedef ULONGLONG (WINAPI *TickCount64Fn)();
+    static TickCount64Fn tick64 = reinterpret_cast<TickCount64Fn>(
+        GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetTickCount64"));
+    if (tick64) return tick64();
+    // Only used on the startup thread; extend wraps observed during the delay.
+    static DWORD previous = 0;
+    static ULONGLONG wraps = 0;
+    DWORD current = GetTickCount();
+    if (current < previous) wraps += 0x100000000ULL;
+    previous = current;
+    return wraps + current;
+}
 
 //-------------------------------------------------------------------------
 //  constructor
@@ -444,20 +462,20 @@ FANCONTROL::FANCONTROL(HINSTANCE hinstapp)
 
 	//  wait xx seconds to start tpfc while booting to save icon
 	char bufsec[1024] = "";
-	int tickCount = GetTickCount(); // +262144;
+	ULONGLONG tickCount = StartupTickCount();
 
-	sprintf_s(bufsec, sizeof(bufsec), "Windows uptime since boot %d sec., SecWinUptime= %d sec.", tickCount / 1000,	SecWinUptime);
+	sprintf_s(bufsec, sizeof(bufsec), "Windows uptime since boot %llu sec., SecWinUptime= %d sec.", tickCount / 1000,	SecWinUptime);
 	
 	this->Trace(bufsec);
 
-	if ((tickCount / 1000) <= SecWinUptime) {
+	if (startup_delay_allowed(tickCount, SecWinUptime)) {
 		sprintf_s(bufsec, sizeof(bufsec), "Save the icon by a start delay of %d seconds (SecStartDelay)", SecStartDelay);
 
 		this->Trace(bufsec);
 
 		if (!NoWaitMessage) {
 			sprintf_s(bufsec, sizeof(bufsec),
-				"TPFanControl is started %d sec. after\nboot time (SecWinUptime=%d sec.)\n\nTo prevent missing systray icons\nand communication errors between\nTPFanControl and embedded controller\nit will sleep for %d sec. (SecStartDelay)\n\nTo void this message box please set\nNoWaitMessage=1 in TPFanControl.ini",
+				"TPFanControl is started %llu sec. after\nboot time (SecWinUptime=%d sec.)\n\nTo prevent missing systray icons\nand communication errors between\nTPFanControl and embedded controller\nit will sleep for %d sec. (SecStartDelay)\n\nTo void this message box please set\nNoWaitMessage=1 in TPFanControl.ini",
 				tickCount / 1000, SecWinUptime, SecStartDelay);
 
 			// Don't show message box when as service in Vista
@@ -470,9 +488,9 @@ FANCONTROL::FANCONTROL(HINSTANCE hinstapp)
 		}
 	}
 
-	// sleep until start time + delay time
-	if ((GetTickCount() / 1000) <= (DWORD)SecWinUptime) {
-		while ((DWORD)(tickCount + SecStartDelay * 1000) >= GetTickCount())
+	// Include time spent in the optional message box in the startup delay.
+	if (startup_delay_allowed(tickCount, SecWinUptime)) {
+		while (startup_delay_remaining(tickCount, StartupTickCount(), SecStartDelay) > 0)
 			Sleep(200);
 	}
 
