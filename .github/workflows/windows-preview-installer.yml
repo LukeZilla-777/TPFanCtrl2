@@ -1,0 +1,56 @@
+name: Windows preview installer
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build TPFC and tray helpers
+        shell: pwsh
+        run: |
+          foreach ($solution in @('fancontrol/fancontrol.sln', 'TPFCIcon/TPFCIcon.sln', 'TPFCIcon_noballons/TPFCIcon.sln')) {
+            msbuild $solution /t:Build /p:Configuration=Release /p:Platform=Win32
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Build setup
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
+          if not defined VS exit /b 1
+          call "%VS%\VC\Auxiliary\Build\vcvars32.bat"
+          if errorlevel 1 exit /b 1
+          cl /nologo /W4 /WX /EHsc /MT startup\launcher.cpp /Fe:startup\TPFCStartup.exe /link /SUBSYSTEM:WINDOWS /ENTRY:wWinMainCRTStartup shell32.lib user32.lib
+          if errorlevel 1 exit /b 1
+          cl /nologo /W4 /WX /EHsc /MT tests\startup_target_stub.cpp /Fe:startup\startup_target_stub.exe /link /SUBSYSTEM:WINDOWS /ENTRY:wWinMainCRTStartup user32.lib
+          if errorlevel 1 exit /b 1
+      - name: Exercise startup launcher without hardware
+        shell: pwsh
+        run: ./tests/startup_launcher_test.ps1
+      - name: Compile setup
+        shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $compiler)) { throw 'Inno Setup 6 compiler is unavailable on the runner.' }
+          & $compiler installer/preview.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test install, upgrade and uninstall
+        shell: pwsh
+        run: ./installer/test-preview.ps1
+      - name: Record SHA-256
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash dist/TPFanControl-Preview-Setup.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  TPFanControl-Preview-Setup.exe" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TPFC-Preview-Setup
+          path: |
+            dist/TPFanControl-Preview-Setup.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
