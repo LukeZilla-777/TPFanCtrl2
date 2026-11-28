@@ -18,6 +18,10 @@ class CTaskbarTextIcon
 			{	
 			if(m_pSystray) m_pSystray->SetTooltipText(aTooltipC);
 			CDynamicIcon* pDiconTemp = new CDynamicIcon(m_line1, m_line2, iFarbeIconC, iFontIconC);
+			if(!pDiconTemp->GetHIcon()) {
+				delete pDiconTemp;
+				return;
+			}
 			if(m_pSystray) m_pSystray->SetIcon(pDiconTemp->GetHIcon());
 			if(m_pDicon)delete m_pDicon;
 			m_pDicon = pDiconTemp;
@@ -37,6 +41,7 @@ class CTaskbarTextIcon
 			LPCTSTR aTooltipC
 		 ) 
 			{
+			if(!m_pDicon || !m_pDicon->GetHIcon()) return;
 			if(m_pSystray) delete m_pSystray;
 			m_pSystray = new CSystemTray();
 			m_pSystray->Create
