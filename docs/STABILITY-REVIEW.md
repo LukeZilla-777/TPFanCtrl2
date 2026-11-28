@@ -21,3 +21,9 @@ Baseline: 15e41f54c9452e5c36e514f9b330c7b6e3e47703; both Windows workflows passe
 - Fixed tooltip copy only; other sites remain deferred as above.
 - Preserve newest display history when capacity is reached; count partial final lines; reject oversized CSV rows rather than output corrupt partial records. Normal CSV format unchanged. These changes affect reporting only.
 - Local isolated GCC check: baseline partial-tail test failed as expected; corrected helper passed 14 checks with undefined-behaviour and bounds sanitizers. Windows integration verification pending at commit time.
+
+## Zero-warning target (2026-11-28)
+- Baseline 0989656: Debug and Release passed; five distinct MSVC diagnostics per configuration remained. Three are timing-related and two concern one deprecated API in the bundled tray library.
+- The bundled SystemTraySDK.h has a separate copyright notice and permits unmodified redistribution; the repository-level Unlicense does not establish permission to distribute changes to that component. Do not modify it without establishing applicable rights or use of an independently licensed replacement.
+- Added a log-based warning audit to both full build configurations. It reports all matched warnings, rejects new file/code categories or increased counts, and explicitly reports that the zero-warning target is unmet while debt remains. It does not suppress compiler warnings or claim the application is warning-free. The isolated test suite has separate diagnostics and is not included in this full-build metric.
+- Six local audit unit tests passed; CI integration remains to be verified. No cooling-related changes or third-party source changes were made. Physical compatibility validation and licensing remain open.
