@@ -20,6 +20,8 @@ public:
     int down(int i) const { return SmartLevels[i].hystDown; }
     int temp1(int i) const { return SmartLevels1[i].temp1; }
     int temp2(int i) const { return SmartLevels2[i].temp2; }
+    void hotkey(int id) { WindowProc(NULL, WM_HOTKEY, id, 0); }
+    void menu(int id) { WindowProc(NULL, WM_COMMAND, MAKEWPARAM(id, BN_CLICKED), 0); }
 };
 
 static int failure(const char* message) { std::fprintf(stderr, "%s\n", message); return 1; }
@@ -60,6 +62,18 @@ int main(int argc, char** argv) {
         CHECK(p->temp(0) == 45 && p->fan(0) == 1 && p->up(0) == 3 && p->down(0) == 4);
         CHECK(p->temp(1) == 70 && p->up(1) == 0 && p->down(1) == 0);
         CHECK(p->temp(2) == -1 && p->temp1(2) == -1 && p->temp2(1) == -1);
+        p->hotkey(5);
+        CHECK(p->temp(0) == 50 && p->fan(0) == 2 && p->up(0) == 5 && p->down(0) == 6);
+        p->hotkey(4);
+        CHECK(p->temp(0) == 45 && p->fan(0) == 1 && p->up(0) == 3 && p->down(0) == 4);
+        p->hotkey(9);
+        CHECK(p->temp(0) == 50 && p->up(0) == 5 && p->down(0) == 6);
+        p->hotkey(9);
+        CHECK(p->temp(0) == 45 && p->up(0) == 3 && p->down(0) == 4);
+        p->menu(5004);
+        CHECK(p->temp(0) == 50 && p->up(0) == 5 && p->down(0) == 6);
+        p->menu(5003);
+        CHECK(p->temp(0) == 45 && p->up(0) == 3 && p->down(0) == 4);
     } else if (!std::strcmp(argv[1], "limit")) {
         CHECK(p->active() == 2 && p->temp(30) == 70 && p->temp(31) == -1);
     } else {
