@@ -19,7 +19,7 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wparam, LPARA
         visibleMenuItems = activeMenu && GetMenuItemCount(activeMenu) >= 10 &&
             GetMenuItemID(activeMenu, 0) == 5040 && GetMenuItemRect(NULL, activeMenu, 0, &rect) &&
             rect.right - rect.left >= 40 && rect.bottom - rect.top >= 10;
-        EndMenu(); PostMessage(hwnd, WM_CANCELMODE, 0, 0);
+        EndMenu();
     }
     return DefWindowProc(hwnd, message, wparam, lparam);
 }
