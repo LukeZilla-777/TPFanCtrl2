@@ -1,0 +1,9 @@
+TPFanControl Preview
+
+This is an unsigned preview. It has not been validated on physical ThinkPad hardware. It is not intended as a production release.
+
+The TVicPort driver is required and is not included or installed. An existing working TPFC installation may already provide it. The application requests administrator permission when launched.
+
+The included default configuration starts in Smart mode and can change fan behavior. Check compatibility and monitor temperatures and fan operation. A successful build or installation does not verify fan control or firmware recovery.
+
+Setup installs to a separate per-user preview folder. It preserves an existing preview TPFanControl.ini on upgrade and leaves it behind on uninstall. It does not modify an existing TPFC installation or configure automatic startup.
