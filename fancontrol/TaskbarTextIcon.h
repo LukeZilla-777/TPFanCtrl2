@@ -25,7 +25,7 @@ class CTaskbarTextIcon
 
 		void _ballondicon(LPCTSTR szText,LPCTSTR szTitle,DWORD dwIcon,UINT uTimeout) 
 			{
-			if(m_pDicon) m_pSystray->ShowBalloon(szText, szTitle, dwIcon, uTimeout);
+			if(m_pDicon && m_pSystray) m_pSystray->ShowBalloon(szText, szTitle, dwIcon, uTimeout);
 			};
 
 		void _createsystray
@@ -62,8 +62,8 @@ class CTaskbarTextIcon
 
 		void _setlines(const char* line1,const char* line2) 
 		{
-        strncpy_s(m_line1,sizeof(m_line1),line1,3);
-        strncpy_s(m_line2,sizeof(m_line2),line2,3);
+        strncpy_s(m_line1,sizeof(m_line1),line1 ? line1 : "",3);
+        strncpy_s(m_line2,sizeof(m_line2),line2 ? line2 : "",3);
         m_line1[LINESLEN-1] = 0;
         m_line2[LINESLEN-1] = 0;
 		};
