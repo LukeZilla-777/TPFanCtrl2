@@ -8,6 +8,9 @@ on:
       - 'fancontrol/TaskbarTextIcon.h'
       - 'tests/tray_icon_test.cpp'
       - 'tests/tray_update_test.cpp'
+      - 'fancontrol/menu_label.h'
+      - 'fancontrol/misc.cpp'
+      - 'tests/menu_label_test.cpp'
       - '.github/workflows/tray-regression.yml'
   workflow_dispatch:
 
@@ -34,3 +37,7 @@ jobs:
           cl /nologo /EHsc /W4 /std:c++17 /D_MBCS tests\tray_update_test.cpp fancontrol\dynamicicon.cpp fancontrol\SystemTraySDK.cpp /Fe:tray_update_test.exe /link user32.lib gdi32.lib shell32.lib comctl32.lib
           if errorlevel 1 exit /b 1
           tray_update_test.exe
+          if errorlevel 1 exit /b 1
+          cl /nologo /EHsc /W4 /std:c++17 tests\menu_label_test.cpp /Fe:menu_label_test.exe
+          if errorlevel 1 exit /b 1
+          menu_label_test.exe

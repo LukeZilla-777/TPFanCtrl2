@@ -17,6 +17,7 @@
 // --------------------------------------------------------------
 #include "_prec.h"
 #include "tools.h"
+#include "menu_label.h"
 #include "fancontrol.h"
 
 
@@ -103,24 +104,12 @@ FANCONTROL::ReadConfig(const char* configfile)
 			}
 
 			if (_strnicmp(buf, "MenuLabelSM1=", 13) == 0) {
-				char* p = buf + 13, * p2 = this->MenuLabelSM1;
-				while (*p != '/') {	// copy until '/' excluding tab, carr ret, new line
-					if (*p != '\t' && *p != '\r' && *p != '\n')
-						*p2++ = *p;
-					p++;
-				}
-				*p2 = '\0';
+				CopyMenuLabel(this->MenuLabelSM1, sizeof(this->MenuLabelSM1), buf + 13);
 				continue;
 			}
 
 			if (_strnicmp(buf, "MenuLabelSM2=", 13) == 0) {
-				char* p = buf + 13, * p2 = this->MenuLabelSM2;
-				while (*p != '/') {	// copy until '/' excluding tab, carr ret, new line
-					if (*p != '\t' && *p != '\r' && *p != '\n')
-						*p2++ = *p;
-					p++;
-				}
-				*p2 = '\0';
+				CopyMenuLabel(this->MenuLabelSM2, sizeof(this->MenuLabelSM2), buf + 13);
 				continue;
 			}
 
