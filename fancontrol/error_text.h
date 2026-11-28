@@ -1,6 +1,7 @@
 #pragma once
 #include <windows.h>
 #include <stdio.h>
+#include <string.h>
 
 // Keep error reporting bounded and independent of heap allocations.
 inline void FormatErrorText(DWORD code, const char* description, char (&output)[1024]) {

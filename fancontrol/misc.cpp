@@ -691,24 +691,15 @@ FANCONTROL::ReadConfig(const char* configfile)
 //-------------------------------------------------------------------------
 void
 FANCONTROL::CurrentDateTimeLocalized(char* result, size_t sizeof_result) {
-	SYSTEMTIME s;
+	if (!result || sizeof_result == 0) return;
+	SYSTEMTIME s = {};
 	::GetLocalTime(&s);
-
-	char otfmt[64] = "HH:mm:ss", otime[64];
-	char odfmt[128], odate[64];
-
-	::GetLocaleInfo(LOCALE_USER_DEFAULT, LOCALE_STIMEFORMAT, otfmt, sizeof(otfmt));
-
-	::GetTimeFormat(LOCALE_USER_DEFAULT, 0, &s, otfmt, otime, sizeof(otime));
-
-	::GetLocaleInfo(LOCALE_USER_DEFAULT, LOCALE_SSHORTDATE, odfmt, sizeof(odfmt));
-
-	::GetDateFormat(LOCALE_USER_DEFAULT, 0, &s, odfmt, odate, sizeof(odate));
-
-	setzero(result, sizeof_result);
-	strncpy_s(result, sizeof_result, odate, sizeof_result - 2);
-	strcat_s(result, sizeof_result, " ");
-	strncat_s(result, sizeof_result, otime, sizeof_result - strlen(result) - 1);
+	char odate[64] = {}, otime[64] = {};
+	if (!::GetDateFormat(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &s, NULL, odate, sizeof(odate)))
+		sprintf_s(odate, sizeof(odate), "%04u-%02u-%02u", unsigned(s.wYear), unsigned(s.wMonth), unsigned(s.wDay));
+	if (!::GetTimeFormat(LOCALE_USER_DEFAULT, 0, &s, NULL, otime, sizeof(otime)))
+		sprintf_s(otime, sizeof(otime), "%02u:%02u:%02u", unsigned(s.wHour), unsigned(s.wMinute), unsigned(s.wSecond));
+	_snprintf_s(result, sizeof_result, _TRUNCATE, "%s %s", odate, otime);
 }
 
 //-------------------------------------------------------------------------
@@ -716,17 +707,13 @@ FANCONTROL::CurrentDateTimeLocalized(char* result, size_t sizeof_result) {
 //-------------------------------------------------------------------------
 void
 FANCONTROL::CurrentTimeLocalized(char* result, size_t sizeof_result) {
-	SYSTEMTIME s;
+	if (!result || sizeof_result == 0) return;
+	SYSTEMTIME s = {};
 	::GetLocalTime(&s);
-
-	char otfmt[64] = "HH:mm:ss", otime[64];
-
-	::GetLocaleInfo(LOCALE_USER_DEFAULT, LOCALE_STIMEFORMAT, otfmt, sizeof(otfmt));
-
-	::GetTimeFormat(LOCALE_USER_DEFAULT, 0, &s, otfmt, otime, sizeof(otime));
-
-	setzero(result, sizeof_result);
-	strncat_s(result, sizeof_result, otime, sizeof_result - 1);
+	char otime[64] = {};
+	if (!::GetTimeFormat(LOCALE_USER_DEFAULT, 0, &s, NULL, otime, sizeof(otime)))
+		sprintf_s(otime, sizeof(otime), "%02u:%02u:%02u", unsigned(s.wHour), unsigned(s.wMinute), unsigned(s.wSecond));
+	strncpy_s(result, sizeof_result, otime, _TRUNCATE);
 }
 
 //-------------------------------------------------------------------------
@@ -749,9 +736,13 @@ FANCONTROL::Trace(const char* text) {
 
 	this->CurrentDateTimeLocalized(datebuf, sizeof(datebuf));
 
-	if (text && *text)
-		_snprintf_s(line, sizeof(line), _TRUNCATE, "[%s] %s\r\n", datebuf, text);
-	else
+	if (text && *text) {
+		if (_snprintf_s(line, sizeof(line), _TRUNCATE, "[%s] %s\r\n", datebuf, text) < 0) {
+			line[sizeof(line) - 3] = '\r';
+			line[sizeof(line) - 2] = '\n';
+			line[sizeof(line) - 1] = '\0';
+		}
+	} else
 		strcpy_s(line, sizeof(line), "\r\n");
 
 	// write logfile
